@@ -1,0 +1,27 @@
+# UTF-8 version resource for the MailIsland executable.
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(10, 0, 0, 0),
+    prodvers=(10, 0, 0, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable(
+        '080404b0',
+        [StringStruct('FileDescription', 'Mail Island 桌面邮箱挂件'),
+         StringStruct('FileVersion', '10.0.0.0'),
+         StringStruct('InternalName', 'MailIsland'),
+         StringStruct('OriginalFilename', 'MailIsland.exe'),
+         StringStruct('ProductName', 'Mail Island'),
+         StringStruct('ProductVersion', '10.0.0.0')]
+      )
+    ]),
+    VarFileInfo([VarStruct('Translation', [0x0804, 1200])])
+  ]
+)
