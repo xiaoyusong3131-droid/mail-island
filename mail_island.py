@@ -34,6 +34,12 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
+
+try:
+    import winreg
+except ImportError:  # pragma: no cover - Windows is the primary target
+    winreg = None  # type: ignore[assignment]
+
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from email.message import Message
@@ -113,6 +119,9 @@ APP_NAME = "Mail Island"
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~/.config")), "MailIsland")
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
 CONFIG_LOCK = threading.RLock()
+AUTOSTART_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+AUTOSTART_VALUE_NAME = "Mail Island"
+AUTOSTART_ARG = "--autostart"
 
 
 def app_resource_path(name: str) -> str:
@@ -567,6 +576,64 @@ def save_config(config: dict[str, Any]) -> None:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(config, f, ensure_ascii=False, indent=2)
         os.replace(tmp, CONFIG_PATH)
+
+
+def autostart_command() -> str:
+    """Return the per-user Run command for this exact copy of the app.
+
+    The registry value is intentionally kept outside config.json: Windows is
+    the source of truth for whether the login entry actually exists.  Frozen
+    builds register their own exe; source runs register pythonw + this script.
+    """
+    if getattr(sys, "frozen", False):
+        executable = os.path.abspath(sys.executable)
+    else:
+        executable = os.path.abspath(sys.executable)
+        if os.name == "nt":
+            pythonw = os.path.join(os.path.dirname(executable), "pythonw.exe")
+            if os.path.isfile(pythonw):
+                executable = pythonw
+        script = os.path.abspath(__file__)
+        return f'"{executable}" "{script}" {AUTOSTART_ARG}'
+    return f'"{executable}" {AUTOSTART_ARG}'
+
+
+def read_autostart_command() -> str:
+    """Read the current user's login command; an absent value means disabled."""
+    if winreg is None:
+        return ""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, AUTOSTART_RUN_KEY, 0, winreg.KEY_QUERY_VALUE) as key:
+            value, _kind = winreg.QueryValueEx(key, AUTOSTART_VALUE_NAME)
+            return value.strip() if isinstance(value, str) else ""
+    except FileNotFoundError:
+        return ""
+
+
+def set_autostart_enabled(enabled: bool) -> None:
+    """Create or remove only Mail Island's own HKCU login entry."""
+    if winreg is None:
+        raise OSError("此功能仅支持 Windows。")
+    if enabled:
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, AUTOSTART_RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.SetValueEx(key, AUTOSTART_VALUE_NAME, 0, winreg.REG_SZ, autostart_command())
+        return
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, AUTOSTART_RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.DeleteValue(key, AUTOSTART_VALUE_NAME)
+    except FileNotFoundError:
+        pass
+
+
+def sync_autostart_executable() -> None:
+    """Keep an enabled entry pointing at the copy that is running now.
+
+    This makes moving a portable exe recoverable: launch the moved copy once
+    and its next login entry is updated.  A disabled entry is never created.
+    """
+    existing = read_autostart_command()
+    if existing and existing != autostart_command():
+        set_autostart_enabled(True)
 
 
 class OAuthError(Exception):
@@ -2054,6 +2121,10 @@ class SettingsWindow(tk.Toplevel):
         self.topmost_check = tk.Checkbutton(options, text="窗口始终置顶", variable=self.topmost_var, command=self._topmost_changed, bg=BG, fg=TEXT, activebackground=BG, activeforeground=TEXT, selectcolor=PANEL_2, font=("Microsoft YaHei UI", 9), highlightthickness=0, bd=0, cursor="hand2")
         self.topmost_check.pack(anchor="w", pady=(px(3), 0))
         tk.Label(options, text="关闭后，挂件可被其他窗口遮挡，并会在任务栏显示按钮，方便随时找回；也可点击标题栏的“置顶”恢复。", bg=BG, fg=SUBTLE, font=("Microsoft YaHei UI", 8), wraplength=px(490), justify="left").pack(anchor="w", pady=(px(1), 0))
+        self.autostart_var = keep_tk_variable(tk.BooleanVar(value=bool(self.parent.auto_start)))
+        self.autostart_check = tk.Checkbutton(options, text="开机自动启动（登录后静默驻留系统托盘）", variable=self.autostart_var, command=self._autostart_changed, bg=BG, fg=TEXT, activebackground=BG, activeforeground=TEXT, selectcolor=PANEL_2, font=("Microsoft YaHei UI", 9), highlightthickness=0, bd=0, cursor="hand2")
+        self.autostart_check.pack(anchor="w", pady=(px(9), 0))
+        tk.Label(options, text="开启后，登录系统时会自动在后台收信并弹出新邮件通知，不主动显示主窗口；关闭后立即移除本软件的启动项。", bg=BG, fg=SUBTLE, font=("Microsoft YaHei UI", 8), wraplength=px(490), justify="left").pack(anchor="w", pady=(px(1), 0))
 
         appearance = tk.Frame(self.content, bg=BG)
         appearance.pack(fill="x", padx=px(24), pady=(px(10), px(0)))
@@ -2158,6 +2229,13 @@ class SettingsWindow(tk.Toplevel):
 
     def _topmost_changed(self) -> None:
         self.parent.set_topmost(self.topmost_var.get(), save=True)
+
+    def _autostart_changed(self) -> None:
+        wanted = bool(self.autostart_var.get())
+        if not self.parent.set_autostart(wanted):
+            self.autostart_var.set(bool(self.parent.auto_start))
+        else:
+            self.autostart_var.set(bool(self.parent.auto_start))
 
     def _update_glass_controls(self) -> None:
         enabled = bool(self.parent.glass_enabled)
@@ -3005,10 +3083,20 @@ class MailIsland(tk.Tk):
         self.withdraw()
         self._initial_reveal_job: Optional[str] = None
         self._hidden_in_tray = False
+        self._launch_hidden = AUTOSTART_ARG in sys.argv[1:]
         self._notification_queue: list[MailItem] = []
         self._active_notification: Optional["MailToast"] = None
         self._notification_next_job: Optional[str] = None
         self.config_data = load_config()
+        self.auto_start = False
+        try:
+            self.auto_start = bool(read_autostart_command())
+            if self.auto_start:
+                # Moving a portable exe should not leave the entry pointing at
+                # the old location.  Only an already-enabled entry is updated.
+                sync_autostart_executable()
+        except OSError:
+            self.auto_start = False
         self.always_on_top = bool(self.config_data.get("always_on_top", True))
         self.glass_enabled = bool(self.config_data.get("glass_enabled", GLASS_DEFAULT_ENABLED))
         try:
@@ -3107,7 +3195,13 @@ class MailIsland(tk.Tk):
         self.bind("<MouseWheel>", self._on_mousewheel, add="+")
         self._queue_job: Optional[str] = self.after(180, self.process_queue)
         self._start_job: Optional[str] = self.after(360, self.start_fetcher)
-        self._initial_reveal_job = self.after(0, self._reveal_initial_window)
+        if self._launch_hidden and self.auto_start and self._tray is not None and self._tray.visible:
+            # A login launch stays withdrawn: no root window is ever mapped,
+            # but the tray helper, live polling and notification toasts run.
+            self._hidden_in_tray = True
+            self._initial_reveal_job = None
+        else:
+            self._initial_reveal_job = self.after(0, self._reveal_initial_window)
 
     # ------------------------------------------------------------------ theme
     def _install_ttk_style(self) -> None:
@@ -3439,6 +3533,22 @@ class MailIsland(tk.Tk):
         if hasattr(self, "_tray_pin_var"):
             self._tray_pin_var.set(self.always_on_top)
         self._apply_window_effects()
+
+    def set_autostart(self, enabled: bool) -> bool:
+        """Enable/disable the real HKCU Run entry, rolling back on failure."""
+        wanted = bool(enabled)
+        if self._exiting:
+            return False
+        try:
+            set_autostart_enabled(wanted)
+        except OSError as exc:
+            try:
+                messagebox.showerror("无法更新开机自启", f"未能修改 Windows 开机启动项：\n{exc}", parent=self._settings_window or self)
+            except tk.TclError:
+                pass
+            return False
+        self.auto_start = wanted
+        return True
 
     def _sync_taskbar_presence(self) -> None:
         """Make an unpinned widget recoverable from the Windows taskbar.

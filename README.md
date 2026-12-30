@@ -1,20 +1,26 @@
-# Mail Island 10.0
+# Mail Island 11.0
 
-一个轻量的 Windows 桌面邮箱挂件，使用 Python、Tkinter、Pillow 和原生 Windows 托盘接口写成。当前版本提供中文安装程序 [`dist\MailIsland-Setup-10.0.0.exe`](dist/MailIsland-Setup-10.0.0.exe) 和便携单文件 [`dist\MailIsland.exe`](dist/MailIsland.exe)，直接运行即可，不需要另装 Python，也不需要管理员权限。它默认停靠在屏幕右上角，只读取近期邮件，不删除邮件，也不会把它们标为已读。
+一个轻量的 Windows 桌面邮箱挂件，使用 Python、Tkinter、Pillow 和原生 Windows 托盘接口写成。当前版本的 **11.0.0.0 中文安装程序**是 [`dist\MailIsland-Setup-11.0.0.exe`](dist/MailIsland-Setup-11.0.0.exe)，便携单文件版是同目录的 [`dist\MailIsland.exe`](dist/MailIsland.exe)。两者功能相同：无需另装 Python，也不需要管理员权限，并新增了可选的开机自启功能。它默认停靠在屏幕右上角，只读取近期邮件，不删除邮件，也不会把它们标为已读。
 
-![Mail Island 10.0 主界面](MailIsland-preview.png)
+![Mail Island 11.0 主界面](MailIsland-preview.png)
 
-![Mail Island 普通邮件阅读详情](MailIsland-detail-preview.png)
+![Mail Island 11.0 中文安装向导](MailIsland-installer-preview.png)
 
-![Mail Island 托盘验证码通知（6.0 实际程序截图）](MailIsland-toast-preview.png)
+![Mail Island 11.0 开机自启设置（打包版实际界面）](MailIsland-autostart-preview.png)
 
-![Mail Island 10.0 中文安装向导](MailIsland-installer-preview.png)
+## 本次更新（11.0）
 
-## 本次交付：安装程序与便携版
+- **可选的开机自启**：在「邮箱管理 → 窗口行为」勾选「开机自动启动（登录后静默驻留系统托盘）」即可开启，再点一次取消。每次点击都会立即读取/更新当前用户真实的 Windows 启动项 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 中名为 `Mail Island` 的值，不使用需要管理员权限的系统服务，也不新增计划任务。
+- **登录后静默后台工作**：开启后，下次登录 Windows 时挂件只驻留在系统托盘，不主动显示主窗口；后台自动连接邮箱、实时收信，有新邮件时照常弹出右下角通知。点击托盘图标即可在记住的位置显示挂件；右键托盘菜单仍可刷新、管理邮箱、切换置顶或退出。
+- **状态真实、可撤销**：设置页的勾选状态来自真实的启动项，而不是单独的配置假象。关闭后立即删除此项；只增删本软件自己的注册表值，不影响同一启动项下的其他程序。若不再想开机启动，随时打开设置取消即可；退出程序不会擅自关闭这个开关。
+- **便携版移动后可自动修复路径**：开启时登记的是当前运行的那份 `MailIsland.exe` 的绝对路径。若把便携版移到新目录，在新的位置手动运行一次，已开启的启动项会自动更新为新的路径并继续生效，不会继续调用旧目录里已失效的程序。
+- **11.0 已包含在安装程序中**：新版安装程序与便携版使用同一份 11.0.0.0 可执行程序。安装、卸载过程不会读取或打包你自己的 `%APPDATA%\MailIsland\config.json`；分享安装包不会带走你的邮箱配置。
 
-- **安装程序（推荐分享给他人）**：双击 `dist\MailIsland-Setup-10.0.0.exe`，按中文向导依次选择组件、安装目录并完成安装。默认安装到当前用户的 `%LOCALAPPDATA%\Programs\Mail Island`，只需当前用户权限，不需要管理员账户。可选择是否创建桌面快捷方式；会创建开始菜单入口「Mail Island」，并注册到 Windows「已安装的应用」中，可随时卸载。升级时如检测到旧版仍在运行，安装前会先提示关闭。
+## 安装与分发
+
+- **安装程序（推荐分享给他人）**：双击 `dist\MailIsland-Setup-11.0.0.exe`，按中文向导依次选择组件、安装目录并完成安装。默认安装到当前用户的 `%LOCALAPPDATA%\Programs\Mail Island`，只需当前用户权限，不需要管理员账户。可选择是否创建桌面快捷方式；会创建开始菜单入口「Mail Island」，并注册到 Windows「已安装的应用」中，可随时卸载。升级时如检测到旧版仍在运行，安装前会先提示关闭。
 - **卸载**：在 Windows「已安装的应用」中卸载 Mail Island，或使用开始菜单里的「卸载 Mail Island」。卸载只移除程序、快捷方式与卸载注册项，**保留** `%APPDATA%\MailIsland` 中的邮箱配置，方便以后重装继续使用。若分享给他人，卸载/安装都不会带走你自己的配置。
-- **便携版**：`dist\MailIsland.exe` 仍是可直接双击运行的单文件 v10.0.0.0；不想安装时使用它即可。请以 `dist` 中最新的文件为准。
+- **便携版**：`dist\MailIsland.exe` 是 11.0.0.0 单文件版（含开机自启）；不需要安装，直接运行即可。安装包中的程序会在安装目录运行，有助于开机自启项始终指向正确的位置。
 - 安装程序与便携版都没有做商业代码签名。从聊天软件或网盘转发后，Windows SmartScreen 或浏览器可能提示「未知发布者」；请只从可信的人处获取，并在意时先核对随交付提供的 SHA-256。
 
 ## 这次更新（10.0）
@@ -74,7 +80,7 @@
 ## 界面与操作
 
 1. 双击 `dist\MailIsland.exe`。首次没有账号时显示演示预览；点击右上角 `⌃` / `⌄` 展开或收起，窗口位置不变。点击 `×` 隐藏到托盘。
-2. 标题栏可看到未读数量、同步状态与错误简况。点击 **置顶** 切换是否始终显示在其他窗口上方；点击「邮箱管理」添加、编辑或删除账号，并在底部的「窗口外观」调节圆角磨砂玻璃与不透明度。Windows 11 可能把新托盘图标收在任务栏右下角的 `^` 里，展开后点击蓝色信封图标即可恢复；也可以把图标拖到任务栏上常显。
+2. 标题栏可看到未读数量、同步状态与错误简况。点击 **置顶** 切换是否始终显示在其他窗口上方；点击「邮箱管理」添加、编辑或删除账号，在「窗口行为」选择是否随 Windows 登录自动启动，并在底部的「窗口外观」调节圆角磨砂玻璃与不透明度。Windows 11 可能把新托盘图标收在任务栏右下角的 `^` 里，展开后点击蓝色信封图标即可恢复；也可以把图标拖到任务栏上常显。
 3. 在「全部 / Gmail / QQ / Outlook」中切换邮箱类型；在「查看账号」下拉框选择某个已配置账号或查看全部账号。
 4. 邮件卡片显示类型、所属账号、时间、主题、发件人和正文摘要。检测到验证码时，可点击「复制」放入剪贴板；其他邮件点击卡片即可展开详情、查看完整正文并打开其中的安全链接。每个账号最多预览最近 20 封；向上滚动查看更早的近期邮件，点击 `↻` 手动刷新。要调整挂件大小，拖动窗口右上、右下或左下的斜线手柄；宽度和高度会自动调整布局并被记住。
 5. 某账号连接失败时不会影响其他账号。网络类短暂故障会自动重试并保留上次邮件；需要处理的凭据或授权错误会显示红色卡片，可单独用 `×` 收下，标题栏仍保留红色异常提示，点击即可重新显示。修复凭据、重新授权或网络恢复后，下一次成功收取会自动清除该账号的错误状态。
@@ -93,7 +99,7 @@
 
 ## 本机数据与隐私
 
-- 配置文件位于 `%APPDATA%\MailIsland\config.json`，包含账号信息、应用密码/授权码、Outlook 续期令牌及界面偏好（筛选项、置顶选择、窗口位置、玻璃外观与不透明度等）。**这些凭据以明文保存在本机，请勿分享该文件或提交到公共仓库。** 邮件卡片和右下角通知中的「复制验证码」只写入剪贴板，不写入配置。
+- 配置文件位于 `%APPDATA%\MailIsland\config.json`，包含账号信息、应用密码/授权码、Outlook 续期令牌及界面偏好（筛选项、置顶选择、窗口位置、玻璃外观与不透明度等）。**这些凭据以明文保存在本机，请勿分享该文件或提交到公共仓库。** 邮件卡片和右下角通知中的「复制验证码」只写入剪贴板，不写入配置。可选的「开机自动启动」仅会在当前用户的 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入名为 `Mail Island` 的启动项，不申请管理员权限，也不包含你的邮箱账号或密码。
 - 不包含遥测、广告或第三方 SDK。网络只用于邮箱 IMAP、Microsoft 官方 OAuth 令牌端点，以及用户主动点击后打开系统浏览器。
 - Outlook.com 使用 Microsoft 官方设备代码流程；应用没有客户端密钥，access token 只保留在内存，公开的 Client ID 与续期令牌保存在本机。用户始终在微软官方页面输入账号密码和一次性代码。挂件只申请读取邮件所需的 IMAP 权限，不发送、不删除邮件。
 - 「演示预览」完全是本地示例数据，不连接任何真实邮箱。已有真实账号时，演示卡片会标明「演示账号」，真实的 Gmail / QQ / Microsoft 数据不会被演示内容替换。
@@ -115,11 +121,11 @@ python mail_island.py
 python -m PyInstaller --noconfirm --clean --noconsole --onefile --name MailIsland --icon mail_island.ico --add-data "mail_island.ico;." --exclude-module numpy --exclude-module pandas --exclude-module scipy --exclude-module matplotlib --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide6 --version-file mail_island_version.txt mail_island.py
 ```
 
-也可运行 [`build_windows.bat`](build_windows.bat)，它会安装打包依赖并执行同样的命令。产物在 `dist\MailIsland.exe`，本次交付为 10.0.0.0 单文件 64 位 Windows 可执行版。`requirements.txt` 仅供从源码运行或重新打包使用，直接运行已打包的 exe 不需要安装。
+也可运行 [`build_windows.bat`](build_windows.bat)，它会安装打包依赖并执行同样的命令。产物在 `dist\MailIsland.exe`，当前版本为 11.0.0.0 单文件 64 位 Windows 可执行版。`requirements.txt` 仅供从源码运行或重新打包使用，直接运行已打包的 exe 不需要安装。开机自启使用 Python 标准库 `winreg`，不需要额外的 Python 包或管理员权限。
 
 ### 重新制作安装程序
 
-修改代码后需要重新制作安装包时，请先按上面的方法重新生成 `dist\MailIsland.exe`，再安装官方的 [NSIS 3.11](https://nsis.sourceforge.io/)（需要 `Bin\makensis.exe`、MUI2、`nsExec`、`x64.nsh` 及简体中文语言包）。源码中附有 [`installer.nsi`](installer.nsi) 和欢迎/完成页左侧品牌图 [`installer-welcome.bmp`](installer-welcome.bmp)。在项目根目录运行：
+修改代码后需要重新制作安装包时，请先按上面的方法重新生成 `dist\MailIsland.exe`，再安装官方的 [NSIS 3.11](https://nsis.sourceforge.io/)（需要 `Bin\makensis.exe`、MUI2、`nsExec`、`x64.nsh` 及简体中文语言包）。源码中附有 [`installer.nsi`](installer.nsi) 和欢迎/完成页左侧品牌图 [`installer-welcome.bmp`](installer-welcome.bmp)。当前 `installer.nsi` 指向已经验证过的 11.0；在项目根目录运行：
 
 ```bat
 "C:\Program Files (x86)\NSIS\Bin\makensis.exe" /V2 /INPUTCHARSET UTF8 installer.nsi
